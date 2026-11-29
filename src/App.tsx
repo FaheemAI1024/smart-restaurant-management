@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 
 type Role = "guest" | "kitchen" | "owner";
 type Status = "New" | "Preparing" | "Ready" | "Served";
@@ -75,6 +76,10 @@ function App() {
   const [role, setRole] = useState<Role>("guest");
   const [ownerTab, setOwnerTab] = useState("Overview");
   const [guestTab, setGuestTab] = useState("Menu");
+  const [tableNumber] = useState(() => {
+    const requestedTable = new URLSearchParams(window.location.search).get("table")?.replace(/^T/i, "");
+    return requestedTable && /^\d{2}$/.test(requestedTable) ? requestedTable : "08";
+  });
   const [menu, setMenu] = useState(initialMenu);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [orders, setOrders] = useState(seededOrders);
@@ -95,7 +100,7 @@ function App() {
   const cartTotal = cart.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
   const activeOrders = orders.filter((order) => order.status !== "Served");
   const currentOrder = orders[0];
-  const billOrders = orders.filter((order) => order.table === "08");
+  const billOrders = orders.filter((order) => order.table === tableNumber);
   const billTotal = billOrders.reduce((sum, order) => sum + order.total, 0);
   const categories = ["All", ...Array.from(new Set(menu.map((item) => item.category)))];
   const visibleItems = useMemo(() => menu.filter((item) =>
@@ -121,8 +126,8 @@ function App() {
     if (cart.length === 0) return;
     const newOrder: Order = {
       id: String(1043 + orders.length - seededOrders.length),
-      table: "08",
-      guest: "Table 08",
+      table: tableNumber,
+      guest: `Table ${tableNumber}`,
       lines: cart,
       total: cartTotal,
       status: "New",
@@ -184,20 +189,20 @@ function App() {
 
   return <><Topbar role={role} setRole={setRole} /><div className="guest-page">
     <div className="guest-content">
-      <div className="restaurant-heading"><div><p className="eyebrow">A LITTLE SOMETHING GOOD</p><h1>Juniper <em>&</em> Rye</h1><p className="restaurant-sub">Seasonal plates, made for sharing.</p></div><div className="table-chip"><span className="table-chip-icon"><Icon name="table" size={16} /></span><span>YOUR TABLE< b>08</b></span><span className="green-dot" /></div></div>
+      <div className="restaurant-heading"><div><p className="eyebrow">A LITTLE SOMETHING GOOD</p><h1>Juniper <em>&</em> Rye</h1><p className="restaurant-sub">Seasonal plates, made for sharing.</p></div><div className="table-chip"><span className="table-chip-icon"><Icon name="table" size={16} /></span><span>YOUR TABLE< b>{tableNumber}</b></span><span className="green-dot" /></div></div>
       <div className="guest-tabs">{["Menu", "Status", "Service", "Your bill"].map((tab) => <button key={tab} onClick={() => setGuestTab(tab === "Your bill" ? "Bill" : tab)} className={guestTab === (tab === "Your bill" ? "Bill" : tab) ? "active" : ""}>{tab}{tab === "Menu" && cart.length > 0 && <span className="tab-count">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}</button>)}</div>
       {guestTab === "Menu" && <section className="menu-section"><div className="menu-intro"><div><h2>Made fresh, just for you.</h2><p>Take a look around. We’ll bring it to your table.</p></div><div className="searchbox"><Icon name="search" size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find something..." aria-label="Search menu" /></div></div>
         <div className="category-pills">{categories.map((item) => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
         <div className="food-grid">{visibleItems.map((item) => <button className="food-card" key={item.id} onClick={() => { setSelectedItem(item); setQuantity(1); }}><div className={`food-art ${item.color}`}><span className="food-emoji">{item.image}</span>{item.tag && <span className="food-tag">{item.tag}</span>}<span className="add-circle"><Icon name="plus" size={17} /></span></div><div className="food-info"><div><h3>{item.name}</h3><span>{item.description}</span></div><strong>{money(item.price)}</strong></div><div className="food-meta"><span><Icon name="clock" size={13} /> {item.time}</span><span>View item <Icon name="arrow" size={13} /></span></div></button>)}</div>
-        {cart.length > 0 && <div className="cart-bar"><span className="cart-icon"><Icon name="bag" /></span><span><b>{cart.reduce((sum, line) => sum + line.quantity, 0)} items in your order</b><small>{money(cartTotal)} · Table 08</small></span><button onClick={() => setGuestTab("Cart")}>Review order <Icon name="arrow" size={16} /></button></div>}
+        {cart.length > 0 && <div className="cart-bar"><span className="cart-icon"><Icon name="bag" /></span><span><b>{cart.reduce((sum, line) => sum + line.quantity, 0)} items in your order</b><small>{money(cartTotal)} · Table {tableNumber}</small></span><button onClick={() => setGuestTab("Cart")}>Review order <Icon name="arrow" size={16} /></button></div>}
       </section>}
-      {guestTab === "Cart" && <GuestCart cart={cart} setCart={setCart} total={cartTotal} onBack={() => setGuestTab("Menu")} onSubmit={submitOrder} />}
-      {guestTab === "Status" && <GuestStatus orders={orders.filter((order) => order.table === "08")} onService={() => setGuestTab("Service")} />}
-      {guestTab === "Service" && <ServiceView requests={serviceRequests} onRequest={(request) => { setServiceRequests((existing) => [`Table 08 · ${request}`, ...existing]); notify(`${request} request sent to the team`); }} />}
-      {guestTab === "Bill" && <BillView orders={billOrders} total={billTotal} method={paymentMethod} setMethod={setPaymentMethod} paid={paymentDone} onPay={() => { setPaymentDone(true); notify("Demo payment recorded — no charge was made"); }} feedback={feedback} onFeedback={() => setGuestTab("Feedback")} />}
+      {guestTab === "Cart" && <GuestCart cart={cart} setCart={setCart} total={cartTotal} table={tableNumber} onBack={() => setGuestTab("Menu")} onSubmit={submitOrder} />}
+      {guestTab === "Status" && <GuestStatus orders={orders.filter((order) => order.table === tableNumber)} onService={() => setGuestTab("Service")} />}
+      {guestTab === "Service" && <ServiceView requests={serviceRequests} onRequest={(request) => { setServiceRequests((existing) => [`Table ${tableNumber} · ${request}`, ...existing]); notify(`${request} request sent to the team`); }} />}
+      {guestTab === "Bill" && <BillView orders={billOrders} total={billTotal} table={tableNumber} method={paymentMethod} setMethod={setPaymentMethod} paid={paymentDone} onPay={() => { setPaymentDone(true); notify("Demo payment recorded — no charge was made"); }} feedback={feedback} onFeedback={() => setGuestTab("Feedback")} />}
       {guestTab === "Feedback" && <FeedbackView feedback={feedback} setFeedback={setFeedback} onFinish={() => { setGuestTab("Menu"); notify("Thanks for sharing your feedback"); }} />}
     </div>
-    <aside className="guest-aside"><div className="aside-photo"><span className="aside-sparkle">✳</span><div><span>GOOD FOOD.</span><span>GOOD COMPANY.</span></div><small>Since 2018 · Made with care</small></div><div className="aside-card"><div className="aside-card-icon"><Icon name="wifi" /></div><div><b>Need a hand?</b><p>We’re right here. Tap to call your server.</p></div><button onClick={() => { setGuestTab("Service"); setServiceRequests((existing) => ["Table 08 · Assistance requested", ...existing]); notify("Assistance request sent to the team"); }}>Call server <Icon name="arrow" size={14} /></button></div><div className="demo-caption"><span className="demo-dot" /> Guest ordering demo <span>·</span> No app needed</div></aside>
+    <aside className="guest-aside"><div className="aside-photo"><span className="aside-sparkle">✳</span><div><span>GOOD FOOD.</span><span>GOOD COMPANY.</span></div><small>Since 2018 · Made with care</small></div><div className="aside-card"><div className="aside-card-icon"><Icon name="wifi" /></div><div><b>Need a hand?</b><p>We’re right here. Tap to call your server.</p></div><button onClick={() => { setGuestTab("Service"); setServiceRequests((existing) => [`Table ${tableNumber} · Assistance requested`, ...existing]); notify("Assistance request sent to the team"); }}>Call server <Icon name="arrow" size={14} /></button></div><div className="demo-caption"><span className="demo-dot" /> Guest ordering demo <span>·</span> No app needed</div></aside>
   </div>{selectedItem && <ItemModal item={selectedItem} quantity={quantity} setQuantity={setQuantity} choice={choice} setChoice={setChoice} onClose={() => setSelectedItem(null)} onAdd={addToCart} />}{toast && <Toast>{toast}</Toast>}</>;
 }
 
@@ -241,8 +246,8 @@ function OrderRow({ order, onAdvance }: { order: Order; onAdvance: () => void })
   return <div className="order-row"><div className="order-avatar">T{order.table}</div><div className="order-row-main"><b>Order #{order.id}</b><small>{order.lines.map((line) => `${line.quantity}× ${line.item.name}`).join(" · ")}</small></div><span>{order.time}</span><StatusBadge status={order.status} /><button className="row-action" onClick={onAdvance} disabled={order.status === "Served"}>{order.status === "Served" ? "Done" : "Update"} <Icon name="arrow" size={13} /></button></div>;
 }
 
-function GuestCart({ cart, setCart, total, onBack, onSubmit }: { cart: OrderLine[]; setCart: (cart: OrderLine[]) => void; total: number; onBack: () => void; onSubmit: () => void }) {
-  return <section className="guest-card-page"><button className="back-link" onClick={onBack}><Icon name="back" size={15} /> Back to menu</button><div className="guest-page-heading"><p className="eyebrow">TABLE 08 · REVIEW BEFORE SENDING</p><h2>Your order</h2><p>We’ll get this started as soon as you confirm.</p></div>{cart.length === 0 ? <div className="empty-state"><span>🛍️</span><b>Your order is empty</b><button className="text-button" onClick={onBack}>Browse the menu</button></div> : <><div className="cart-lines">{cart.map((line, index) => <div className="cart-line" key={`${line.item.id}-${index}`}><div className={`food-thumb ${line.item.color}`}>{line.item.image}</div><div><b>{line.item.name}</b><small>{line.choice} · Qty {line.quantity}</small></div><strong>{money(line.item.price * line.quantity)}</strong><button className="remove-line" aria-label={`Remove ${line.item.name}`} onClick={() => setCart(cart.filter((_, i) => i !== index))}><Icon name="close" size={15} /></button></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><b>{money(total)}</b></div><div><span>Tax <small>(demo estimate)</small></span><b>{money(total * .08)}</b></div><div className="total-line"><span>Total</span><strong>{money(total * 1.08)}</strong></div><button className="primary-button full-button" onClick={onSubmit}>Confirm & send to kitchen <Icon name="arrow" size={16} /></button><p className="fine-print">You can review your bill and choose how to pay after your meal.</p></div></>}</section>;
+function GuestCart({ cart, setCart, total, table, onBack, onSubmit }: { cart: OrderLine[]; setCart: (cart: OrderLine[]) => void; total: number; table: string; onBack: () => void; onSubmit: () => void }) {
+  return <section className="guest-card-page"><button className="back-link" onClick={onBack}><Icon name="back" size={15} /> Back to menu</button><div className="guest-page-heading"><p className="eyebrow">TABLE {table} · REVIEW BEFORE SENDING</p><h2>Your order</h2><p>We’ll get this started as soon as you confirm.</p></div>{cart.length === 0 ? <div className="empty-state"><span>🛍️</span><b>Your order is empty</b><button className="text-button" onClick={onBack}>Browse the menu</button></div> : <><div className="cart-lines">{cart.map((line, index) => <div className="cart-line" key={`${line.item.id}-${index}`}><div className={`food-thumb ${line.item.color}`}>{line.item.image}</div><div><b>{line.item.name}</b><small>{line.choice} · Qty {line.quantity}</small></div><strong>{money(line.item.price * line.quantity)}</strong><button className="remove-line" aria-label={`Remove ${line.item.name}`} onClick={() => setCart(cart.filter((_, i) => i !== index))}><Icon name="close" size={15} /></button></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><b>{money(total)}</b></div><div><span>Tax <small>(demo estimate)</small></span><b>{money(total * .08)}</b></div><div className="total-line"><span>Total</span><strong>{money(total * 1.08)}</strong></div><button className="primary-button full-button" onClick={onSubmit}>Confirm & send to kitchen <Icon name="arrow" size={16} /></button><p className="fine-print">You can review your bill and choose how to pay after your meal.</p></div></>}</section>;
 }
 
 function GuestStatus({ orders, onService }: { orders: Order[]; onService: () => void }) {
@@ -254,8 +259,8 @@ function ServiceView({ requests, onRequest }: { requests: string[]; onRequest: (
   return <section className="guest-card-page"><div className="guest-page-heading"><p className="eyebrow">HERE WHEN YOU NEED US</p><h2>How can we help?</h2><p>Choose a request and our floor team will take it from here.</p></div><div className="request-grid">{requestTypes.map((request) => <button className="request-card" key={request.title} onClick={() => onRequest(request.title)}><span>{request.icon}</span><b>{request.title}</b><small>{request.detail}</small><Icon name="arrow" size={16} /></button>)}</div><div className="requests-list"><h3>Recent requests <span>{requests.length}</span></h3>{requests.slice(0, 3).map((request, index) => <div key={`${request}-${index}`}><span><i className={index === 0 ? "request-waiting" : ""} />{request}</span><small>{index === 0 ? "Sent just now" : "Completed"}</small></div>)}</div></section>;
 }
 
-function BillView({ orders, total, method, setMethod, paid, onPay, feedback, onFeedback }: { orders: Order[]; total: number; method: string; setMethod: (method: string) => void; paid: boolean; onPay: () => void; feedback: number; onFeedback: () => void }) {
-  return <section className="guest-card-page"><div className="guest-page-heading"><p className="eyebrow">NO SURPRISES, JUST GOOD FOOD</p><h2>Your bill</h2><p>Everything from Table 08, in one place.</p></div><div className="bill-card"><div className="bill-top"><div><b>Juniper & Rye</b><small>Table 08 · Dine in</small></div><span className={paid ? "paid-badge" : "unpaid-badge"}><i />{paid ? "Demo paid" : "Unpaid"}</span></div>{orders.length === 0 ? <p className="bill-empty">Your ordered items will appear here.</p> : orders.flatMap((order) => order.lines.map((line, index) => <div className="bill-item" key={`${order.id}-${index}`}><span>{line.quantity} × {line.item.name}<small>{line.choice}</small></span><b>{money(line.quantity * line.item.price)}</b></div>))}<div className="bill-breakdown"><div><span>Subtotal</span><span>{money(total)}</span></div><div><span>Tax <small>(demo estimate · 8%)</small></span><span>{money(total * .08)}</span></div><div className="bill-total"><b>Total due</b><strong>{money(total * 1.08)}</strong></div></div></div>{!paid ? <div className="payment-section"><h3>How would you like to pay?</h3><p>Payment is simulated for this prototype. No charge will be made.</p>{["Cash at table", "Pay at counter", "Online payment"].map((choice) => <button className={`payment-option ${method === choice ? "selected" : ""}`} key={choice} onClick={() => setMethod(choice)}><span className="radio-dot" /><span><b>{choice}</b><small>{choice === "Cash at table" ? "Your server will collect payment" : choice === "Pay at counter" ? "Settle at the host stand" : "Simulated checkout only"}</small></span><span className="payment-icon">{choice === "Online payment" ? "◎" : choice === "Pay at counter" ? "⌂" : "$"}</span></button>)}<button className="primary-button full-button" onClick={onPay}>Confirm {method.toLowerCase()} <Icon name="arrow" size={16} /></button><div className="simulation-note"><span>ⓘ</span> Demo only — no real payment processing</div></div> : <div className="payment-success"><span><Icon name="check" size={19} /></span><div><b>All settled — thank you!</b><small>Demo payment only. No charge was made.</small></div><button className="text-button" onClick={onFeedback}>Leave a rating <Icon name="arrow" size={14} /></button>{feedback > 0 && <small className="rating-saved">Thanks for the {feedback}-star rating!</small>}</div>}</section>;
+function BillView({ orders, total, table, method, setMethod, paid, onPay, feedback, onFeedback }: { orders: Order[]; total: number; table: string; method: string; setMethod: (method: string) => void; paid: boolean; onPay: () => void; feedback: number; onFeedback: () => void }) {
+  return <section className="guest-card-page"><div className="guest-page-heading"><p className="eyebrow">NO SURPRISES, JUST GOOD FOOD</p><h2>Your bill</h2><p>Everything from Table {table}, in one place.</p></div><div className="bill-card"><div className="bill-top"><div><b>Juniper & Rye</b><small>Table {table} · Dine in</small></div><span className={paid ? "paid-badge" : "unpaid-badge"}><i />{paid ? "Demo paid" : "Unpaid"}</span></div>{orders.length === 0 ? <p className="bill-empty">Your ordered items will appear here.</p> : orders.flatMap((order) => order.lines.map((line, index) => <div className="bill-item" key={`${order.id}-${index}`}><span>{line.quantity} × {line.item.name}<small>{line.choice}</small></span><b>{money(line.quantity * line.item.price)}</b></div>))}<div className="bill-breakdown"><div><span>Subtotal</span><span>{money(total)}</span></div><div><span>Tax <small>(demo estimate · 8%)</small></span><span>{money(total * .08)}</span></div><div className="bill-total"><b>Total due</b><strong>{money(total * 1.08)}</strong></div></div></div>{!paid ? <div className="payment-section"><h3>How would you like to pay?</h3><p>Payment is simulated for this prototype. No charge will be made.</p>{["Cash at table", "Pay at counter", "Online payment"].map((choice) => <button className={`payment-option ${method === choice ? "selected" : ""}`} key={choice} onClick={() => setMethod(choice)}><span className="radio-dot" /><span><b>{choice}</b><small>{choice === "Cash at table" ? "Your server will collect payment" : choice === "Pay at counter" ? "Settle at the host stand" : "Simulated checkout only"}</small></span><span className="payment-icon">{choice === "Online payment" ? "◎" : choice === "Pay at counter" ? "⌂" : "$"}</span></button>)}<button className="primary-button full-button" onClick={onPay}>Confirm {method.toLowerCase()} <Icon name="arrow" size={16} /></button><div className="simulation-note"><span>ⓘ</span> Demo only — no real payment processing</div></div> : <div className="payment-success"><span><Icon name="check" size={19} /></span><div><b>All settled — thank you!</b><small>Demo payment only. No charge was made.</small></div><button className="text-button" onClick={onFeedback}>Leave a rating <Icon name="arrow" size={14} /></button>{feedback > 0 && <small className="rating-saved">Thanks for the {feedback}-star rating!</small>}</div>}</section>;
 }
 
 function FeedbackView({ feedback, setFeedback, onFinish }: { feedback: number; setFeedback: (rating: number) => void; onFinish: () => void }) {
@@ -298,7 +303,26 @@ function AddMenuItemModal({ onClose, onSave }: { onClose: () => void; onSave: (i
 }
 
 function QrPreviewModal({ table, onClose }: { table: string; onClose: () => void }) {
-  return <div className="modal-backdrop" onClick={onClose}><section className="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-preview-title" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close"><Icon name="close" /></button><p className="eyebrow">TABLE SETUP</p><h2 id="qr-preview-title">{table} guest entry</h2><p className="muted">Demo QR preview — this illustration is not scannable.</p><div className="qr-demo-art" aria-hidden="true"><div className="qr-demo-pattern" /><span>{table}</span></div><div className="qr-modal-caption"><b>Juniper & Rye</b><small>Downtown · Main floor</small></div><button className="secondary-button qr-close-button" onClick={onClose}>Close preview</button></section></div>;
+  const guestUrl = new URL(window.location.href);
+  guestUrl.search = "";
+  guestUrl.hash = "";
+  guestUrl.searchParams.set("table", table.replace(/^T/i, ""));
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [qrError, setQrError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(guestUrl.toString(), { width: 240, margin: 2, errorCorrectionLevel: "H" })
+      .then((dataUrl) => {
+        if (active) setQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (active) setQrError("Could not generate the table QR code.");
+      });
+    return () => { active = false; };
+  }, [guestUrl.href]);
+
+  return <div className="modal-backdrop" onClick={onClose}><section className="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-preview-title" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close"><Icon name="close" /></button><p className="eyebrow">ACTIVE TABLE QR</p><h2 id="qr-preview-title">{table} guest entry</h2><p className="muted">Scan to open the guest menu for this table.</p>{qrDataUrl ? <img className="active-qr-image" src={qrDataUrl} alt={`Scannable guest menu QR code for ${table}`} /> : <div className="qr-loading">{qrError || "Generating QR code…"}</div>}<div className="qr-modal-caption"><b>Juniper & Rye</b><small>Downtown · Main floor</small><code>{guestUrl.toString()}</code></div><a className="primary-button qr-open-button" href={guestUrl.toString()} target="_blank" rel="noreferrer">Open guest view <Icon name="arrow" size={14} /></a><button className="secondary-button qr-close-button" onClick={onClose}>Close</button></section></div>;
 }
 
 function Toast({ children }: { children: React.ReactNode }) {
