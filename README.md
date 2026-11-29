@@ -25,6 +25,10 @@ Interactions use seeded demo data and in-memory state. Refreshing the page reset
 npm run build
 ```
 
+## Published demo
+
+The GitHub Pages deployment is available at [faheemai1024.github.io/smart-restaurant-management](https://faheemai1024.github.io/smart-restaurant-management/). Pushes to `main` and the prototype branch build and deploy the production site through GitHub Actions.
+
 ## Product requirements
 
 The original [process analysis, system requirements, and development plan](docs/Smart-Restaurant-Management-Process.md) is preserved.
