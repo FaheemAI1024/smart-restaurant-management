@@ -17,7 +17,7 @@ Open the local URL printed by Vite. Use the **Explore** switcher in the top bar 
 - **Kitchen** — Accept new tickets and move orders through preparing, ready, and served.
 - **Owner** — Explore daily overview and sales, add menu items and tables, update menu availability and table states, preview illustrative QR codes, and review/update orders.
 
-Interactions use seeded demo data and in-memory state. Each table QR opens the published guest site with its table number in the URL; scanning from a local dev server opens the local preview. Refreshing the page resets the prototype. Payment confirmation is simulated and never charges a card; restaurant messaging, POS, hotel PMS, user authentication, and persistent storage are not connected. Sample sales and service metrics are illustrative.
+Interactions use seeded demo data and in-memory state. Each active table QR opens the guest site with its table number in the URL; scanning from a local dev server opens the local preview. Refreshing the page resets the prototype. Payment confirmation is simulated and never charges a card; production QR provisioning, table/order persistence, restaurant messaging, POS, hotel PMS, and user authentication are not connected. Sample sales and service metrics are illustrative.
 
 ## Build
 
