@@ -1,9 +1,30 @@
-# smart-restaurant-management
+# Mise — Restaurant, in sync
 
-QR-based restaurant ordering and operations platform.
+A client-demonstrable, responsive prototype for a QR-based restaurant ordering and operations product. It follows the guest journey from table entry and menu browsing through ordering, service requests, bill/payment choice, and optional feedback, alongside kitchen and owner views.
 
-## Project documentation
+## Run the demo
 
-- [Process analysis, system requirements, and development plan](docs/Smart-Restaurant-Management-Process.md)
+Requires Node.js 18+ and npm.
 
-The repository currently contains the product specification and development roadmap. Application implementation has not started. The initial scope is restaurant operations; hotel PMS and room-service functionality are separate future scope.
+```bash
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Use the **Explore** switcher in the top bar to move between:
+
+- **Guest** — Browse categories, search dishes, customize an item, review and submit an order, watch its status, call for service, review the bill, choose a payment method, and leave optional feedback.
+- **Kitchen** — Accept new tickets and move orders through preparing, ready, and served.
+- **Owner** — Explore daily overview and sales, add menu items and tables, update menu availability and table states, preview illustrative QR codes, and review/update orders.
+
+Interactions use seeded demo data and in-memory state. Refreshing the page resets the prototype. Payment confirmation is simulated and never charges a card; QR entry, restaurant messaging, POS, hotel PMS, user authentication, and persistent storage are not connected. Sample sales and service metrics are illustrative.
+
+## Build
+
+```bash
+npm run build
+```
+
+## Product requirements
+
+The original [process analysis, system requirements, and development plan](docs/Smart-Restaurant-Management-Process.md) is preserved.
